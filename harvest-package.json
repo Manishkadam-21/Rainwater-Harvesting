@@ -1,0 +1,9 @@
+{
+  "name": "rainwater-logic",
+  "version": "1.0.0",
+  "description": "Core logic for the Rainwater Harvesting Feasibility & Awareness Tool",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

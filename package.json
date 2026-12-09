@@ -1,0 +1,10 @@
+{
+  "name": "rainwater-logic",
+  "version": "1.1.0",
+  "description": "Core logic and rainfall data for the Rainwater Harvesting Feasibility & Awareness Tool",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build-data": "node scripts/build-data.js data/bangalore-rainfall-1901-2024.csv data/rainfall.json"
+  }
+}
