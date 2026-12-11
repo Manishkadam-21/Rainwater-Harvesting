@@ -77,6 +77,16 @@ export function validateInput(input, config = CONFIG) {
     errors.push("Tank capacity must be zero or more litres.");
   }
 
+  if (input.firstFlushMm !== undefined && !(typeof input.firstFlushMm === "number" && Number.isFinite(input.firstFlushMm) && input.firstFlushMm >= 0 && input.firstFlushMm <= 5)) {
+    errors.push("First flush must be between 0 and 5 mm.");
+  }
+  if (input.systemCostRupees !== undefined && !(typeof input.systemCostRupees === "number" && Number.isFinite(input.systemCostRupees) && input.systemCostRupees >= 0)) {
+    errors.push("System cost must be zero or more rupees.");
+  }
+  if (input.rechargePit !== undefined && typeof input.rechargePit !== "boolean") {
+    errors.push("Recharge pit must be true or false.");
+  }
+
   const r = input.monthlyRainfallMm;
   if (!Array.isArray(r) || r.length !== 12 || r.some((x) => typeof x !== "number" || !Number.isFinite(x) || x < 0)) {
     errors.push("Monthly rainfall must be 12 non-negative numbers (Jan to Dec, in mm).");
@@ -181,30 +191,84 @@ export function roundRange(value, spread = CONFIG.rangeSpread) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Verdict, payback and impact                                         */
+/* ------------------------------------------------------------------ */
+
+// "high", "moderate" or "low", from the share of yearly demand the harvest covers.
+export function feasibilityRating(demandCoveredPercent, config = CONFIG) {
+  const { highPercent, moderatePercent } = config.feasibility;
+  if (demandCoveredPercent >= highPercent) return "high";
+  if (demandCoveredPercent >= moderatePercent) return "moderate";
+  return "low";
+}
+
+// Years of savings needed to repay the system. null when there is no cost or no savings.
+export function paybackYears(systemCostRupees, yearlySavingsRupees) {
+  if (!(systemCostRupees > 0) || !(yearlySavingsRupees > 0)) return null;
+  return systemCostRupees / yearlySavingsRupees;
+}
+
+// How many tanker deliveries the used water is equal to.
+export function tankerEquivalent(litres, config = CONFIG) {
+  return litres / config.tankerLitres;
+}
+
+/* ------------------------------------------------------------------ */
 /* Main entry point                                                    */
 /* ------------------------------------------------------------------ */
 
-function runScenario({ areaM2, runoff, rainfallMm, input, config }) {
+const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+
+// Water lost to first flush each month (litres). The first firstFlushMm of every
+// rain event is discarded. Events per month are estimated from monthly rainfall
+// (capped at the days in the month), and the loss can never exceed the month's harvest.
+export function monthlyFirstFlushLoss({ areaM2, monthlyGross, rainfallMm, firstFlushMm, config = CONFIG }) {
+  return rainfallMm.map((mm, i) => {
+    const events = Math.min(mm / config.averageEventMm, config.daysInMonth[i]);
+    return Math.min(monthlyGross[i], areaM2 * firstFlushMm * events);
+  });
+}
+
+function prepareScenario({ areaM2, runoff, rainfallMm, input, config }) {
   const monthlyGross = rainfallMm.map((mm) => areaM2 * mm * runoff); // 1 mm on 1 m2 = 1 litre
+  const firstFlushMm = input.firstFlushMm ?? config.firstFlushMm;
+  const monthlyLoss = monthlyFirstFlushLoss({ areaM2, monthlyGross, rainfallMm, firstFlushMm, config });
+  const monthlyNet = monthlyGross.map((g, i) => g - monthlyLoss[i]);
   const dailyDemand = input.people * config.litresPerPersonPerDay * config.usableDemandShare;
   const monthlyDemand = config.daysInMonth.map((d) => dailyDemand * d);
-  const annualDemand = monthlyDemand.reduce((a, b) => a + b, 0);
+  return { monthlyGross, monthlyLoss, monthlyNet, dailyDemand, monthlyDemand };
+}
+
+function runScenario({ areaM2, runoff, rainfallMm, input, config }) {
+  const { monthlyGross, monthlyLoss, monthlyNet, dailyDemand, monthlyDemand } = prepareScenario({
+    areaM2,
+    runoff,
+    rainfallMm,
+    input,
+    config,
+  });
+  const annualDemand = sum(monthlyDemand);
 
   const sim = simulateTank({
-    monthlyInflow: monthlyGross,
+    monthlyInflow: monthlyNet,
     monthlyDemand,
     capacity: input.tankCapacityLitres,
   });
 
-  const grossLitres = monthlyGross.reduce((a, b) => a + b, 0);
+  const grossLitres = sum(monthlyGross);
+  const firstFlushLossLitres = sum(monthlyLoss);
   const usedLitres = sim.months.reduce((a, m) => a + m.supplied, 0);
   const overflowLitres = sim.months.reduce((a, m) => a + m.overflow, 0);
 
   return {
-    annualRainfallMm: rainfallMm.reduce((a, b) => a + b, 0),
+    annualRainfallMm: sum(rainfallMm),
     grossHarvestLitres: grossLitres,
+    firstFlushLossLitres,
+    netHarvestLitres: grossLitres - firstFlushLossLitres,
     usedLitres,
     overflowLitres,
+    // Overflow only recharges groundwater if a recharge pit is installed.
+    rechargeLitres: input.rechargePit === true ? overflowLitres * config.rechargeEfficiency : 0,
     annualDemandLitres: annualDemand,
     demandCoveredPercent: annualDemand > 0 ? (usedLitres / annualDemand) * 100 : 0,
     daysOfWaterCovered: dailyDemand > 0 ? usedLitres / dailyDemand : 0,
@@ -213,6 +277,48 @@ function runScenario({ areaM2, runoff, rainfallMm, input, config }) {
     tankLevelEnd: sim.levelEnd,
     monthly: sim.months,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Tank size recommender                                               */
+/* ------------------------------------------------------------------ */
+
+// Tries tank sizes from 0 upwards (normal-year rainfall) and returns the smallest
+// size after which one more litre of tank adds less than config.minTankGainPerLitre
+// litres of yearly water use. tankCapacityLitres in the input is ignored.
+export function recommendTankSize(input, config = CONFIG) {
+  const full = { ...input, tankCapacityLitres: 0 };
+  const errors = validateInput(full, config);
+  if (errors.length > 0) {
+    throw new Error(errors.join(" "));
+  }
+  const roof = resolveRoofArea(full);
+  const s = prepareScenario({
+    areaM2: roof.areaM2,
+    runoff: config.runoffCoefficient[full.roofType],
+    rainfallMm: full.monthlyRainfallMm,
+    input: full,
+    config,
+  });
+
+  const top = Math.max(2000, Math.min(sum(s.monthlyNet), 300000));
+  const stepLitres = Math.max(250, Math.ceil(top / 120 / 250) * 250);
+  const curve = [];
+  for (let c = 0; c <= top + stepLitres; c += stepLitres) {
+    const sim = simulateTank({ monthlyInflow: s.monthlyNet, monthlyDemand: s.monthlyDemand, capacity: c });
+    curve.push({ capacityLitres: c, usedLitres: sim.months.reduce((a, m) => a + m.supplied, 0) });
+  }
+
+  let recommended = curve[curve.length - 1].capacityLitres;
+  for (let i = 0; i < curve.length - 1; i++) {
+    const gainPerLitre = (curve[i + 1].usedLitres - curve[i].usedLitres) / stepLitres;
+    if (gainPerLitre < config.minTankGainPerLitre) {
+      recommended = curve[i].capacityLitres;
+      break;
+    }
+  }
+
+  return { recommendedLitres: Math.round(recommended / 500) * 500, stepLitres, curve };
 }
 
 export function estimateHarvest(input, config = CONFIG) {
@@ -246,6 +352,10 @@ export function estimateHarvest(input, config = CONFIG) {
     normalYear,
     dryYear,
     headlineRangeLitres: roundRange(normalYear.usedLitres, config.rangeSpread),
+    feasibility: feasibilityRating(normalYear.demandCoveredPercent, config),
+    tankerDeliveriesPerYear: tankerEquivalent(normalYear.usedLitres, config),
+    // null unless the input has a system cost (and the harvest saves some money).
+    paybackYears: paybackYears(input.systemCostRupees, normalYear.savingsRupees),
     notes: roof.notes,
     warnings,
   };

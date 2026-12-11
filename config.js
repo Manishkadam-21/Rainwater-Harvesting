@@ -27,6 +27,36 @@ export const CONFIG = {
   // PLACEHOLDER - check rainfall variability for your region.
   dryYearRainfallFactor: 0.75,
 
+  // First flush: the first millimetres of rain in each event wash dust and
+  // debris off the roof and are discarded before water goes to the tank.
+  // PLACEHOLDER - typical guidance is 0.5 to 2 mm; confirm for your roof.
+  firstFlushMm: 1,
+
+  // Average rain per rain event (mm). Only monthly rainfall is available, so the
+  // number of events in a month is estimated as monthly mm / this value.
+  // PLACEHOLDER - replace if you have rainy-day counts.
+  averageEventMm: 10,
+
+  // Share of overflow sent to a recharge pit that actually reaches groundwater.
+  // PLACEHOLDER - depends on soil and pit design.
+  rechargeEfficiency: 0.8,
+
+  // Tank recommender: stop growing the tank once one more litre of tank adds
+  // less than this many litres of water used per year.
+  minTankGainPerLitre: 0.2,
+
+  // Feasibility rating, from the share of yearly household demand the harvest covers.
+  // PLACEHOLDER - these cut-offs are our own choice, not an official standard.
+  feasibility: { highPercent: 50, moderatePercent: 20 },
+
+  // Litres in one water-tanker delivery (matches the tanker rate above).
+  tankerLitres: 6000,
+
+  // Starting value for the system cost field (tank, pipes, filter, first-flush
+  // diverter, installation) in rupees.
+  // PLACEHOLDER - replace with real quotes from a local installer.
+  defaultSystemCostRupees: 40000,
+
   // Headline figure is shown as a range of +/- this fraction, because roof
   // area, runoff and rainfall are all approximate.
   rangeSpread: 0.1,

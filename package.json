@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "serve": "python3 -m http.server 8000",
     "build-data": "node scripts/build-data.js data/bangalore-rainfall-1901-2024.csv data/rainfall.json"
   }
 }
