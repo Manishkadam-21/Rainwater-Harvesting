@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rooftop Rainwater Harvesting Estimator – Bengaluru</title>
+<meta name="claude:search" content="A calculator that estimates how much rooftop rainwater a Bengaluru home can collect and use each year. It also subtracts first-flush loss, recommends a tank size where extra capacity stops helping, and shows groundwater recharge from tank overflow. Also known as a rain harvesting feasibility tool.">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<style>
+:root{color-scheme:light;--sky:radial-gradient(circle at 90% -8%,#fff4cc 0,rgba(255,244,204,0) 26%),linear-gradient(#d6eaf8 0,#eef4f6 40%,#eef4f6 100%);--bg:#eef4f6;--card:#fff;--ink:#0f2a33;--mut:#55707a;--acc:#1b6ca8;--acc2:#1f8a70;--line:#d3e0e5;--warn:#9a5b00;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme="dark"]{color-scheme:dark;--sky:radial-gradient(1.2px 1.2px at 8% 6%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 17% 19%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 27% 9%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 36% 24%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 46% 5%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 55% 16%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 63% 28%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 72% 8%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 79% 21%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 95% 14%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 4% 31%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(1.2px 1.2px at 60% 4%,rgba(255,255,255,.85) 50%,transparent 52%),radial-gradient(circle at 90% -8%,rgba(205,222,255,.22) 0,rgba(205,222,255,0) 22%),linear-gradient(#040b16 0,#0c1a20 48%,#0c1a20 100%);--bg:#0c1a20;--card:#13262e;--ink:#e3eff3;--mut:#8fa9b3;--acc:#5ab0ea;--acc2:#4cc4a2;--line:#24414b;--warn:#e0b05a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100vh;background:var(--bg);background:var(--sky);background-attachment:fixed;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{position:relative;max-width:920px;margin:0 auto;padding:56px 16px 40px}
+h1{font:600 clamp(26px,5vw,38px)/1.15 "Iowan Old Style",Georgia,serif;margin:8px 0 6px}
+h2{font:600 20px/1.3 "Iowan Old Style",Georgia,serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 20px;max-width:60ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px}
+label{display:flex;flex-direction:column;font-size:14px;color:var(--mut);gap:4px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.chk input{width:18px;height:18px}
+button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:9px 16px;background:var(--acc);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.big{font:600 clamp(28px,6vw,44px)/1.1 "Iowan Old Style",Georgia,serif;color:var(--acc);margin:4px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.s{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+.s b{display:block;font-size:20px}.s span{font-size:13px;color:var(--mut)}
+.s.rain{border-color:var(--acc)}.s.rec{border-color:var(--acc2)}.s.loss{border-color:var(--warn)}
+.chart{overflow-x:auto}
+svg{width:100%;min-width:420px;height:auto;display:block}
+.note{font-size:13px;color:var(--mut)}
+.err{color:var(--warn);font-weight:600}
+.verdict{border-left:4px solid var(--acc2);background:var(--bg);padding:8px 12px;margin:12px 0}
+.verdict.moderate{border-color:var(--acc)}.verdict.low{border-color:var(--warn)}
+.verdict b{display:block;font-size:18px}.verdict span{font-size:14px;color:var(--mut)}
+h3{font:600 16px/1.3 "Iowan Old Style",Georgia,serif;margin:16px 0 6px}
+ul,ol{margin:0;padding-left:20px}li{margin:3px 0}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;font-weight:600}
+@media print{#rain{display:none}body{background:#fff}:root:not([data-theme="x"]){--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#bbb;--acc:#1b6ca8;--acc2:#1f8a70;--warn:#9a5b00}.noprint{display:none!important}.card{break-inside:avoid}}
+.bar{position:absolute;top:12px;right:16px;z-index:60;display:flex;align-items:center;gap:16px}
+.rainsw{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);cursor:pointer}
+.rainsw input{width:16px;height:16px;margin:0}
+.tsw{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;color:var(--mut);font-size:14px;font-weight:500;cursor:pointer}
+.tsw .track{position:relative;width:54px;height:28px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.tsw .knob{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;transition:transform .25s}
+.tsw .knob::before{content:"\2600\FE0E"}
+:root[data-theme="dark"] .tsw .knob{transform:translateX(26px)}
+:root[data-theme="dark"] .tsw .knob::before{content:"\263E\FE0E"}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+@media (prefers-reduced-motion:reduce){.tsw .knob{transition:none}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div class="bar noprint">
+<label class="rainsw"><input id="rainsw" type="checkbox">Rain</label>
+<button id="theme" class="tsw" type="button" role="switch" aria-checked="false" aria-label="Night theme"><span id="themelabel">Day</span><span class="track"><span class="knob"></span></span></button>
+</div>
+<main>
+<h1>How much rain can your roof give you?</h1>
+<p class="sub">Estimate yearly rooftop harvest for Bengaluru, see how much first flush costs you, find a tank size worth building, and see what the overflow can recharge.</p>
+
+<section class="card noprint">
+<form id="f" novalidate>
+<label>Roof area<input id="area" type="number" min="1" step="any" value="100"></label>
+<label>Unit<select id="unit"><option value="sqm">sq m</option><option value="sqft">sq ft</option></select></label>
+<label>Roof type<select id="roof"><option value="concrete">Concrete</option><option value="tile">Tile</option><option value="metal">Metal sheet</option></select></label>
+<label>People in the household<input id="people" type="number" min="1" max="50" step="1" value="4"></label>
+<label>Water you buy today<select id="source"><option value="tanker">Tanker</option><option value="municipal">Municipal supply</option></select></label>
+<label>First flush discarded (mm per rain)<input id="ff" type="number" min="0" max="5" step="0.5" value="1"></label>
+<label>Your tank size (litres)<input id="tank" type="number" min="0" step="500" value="5000"></label>
+<label>System cost, ₹ (placeholder)<input id="cost" type="number" min="0" step="1000"></label>
+<label class="chk"><input id="rech" type="checkbox" checked>Send tank overflow to a recharge pit</label>
+</form>
+<div id="err" class="err" role="alert"></div>
+</section>
+
+<section class="card" id="out" aria-live="polite"></section>
+<section class="card"><h2>Tank size: where more capacity stops helping</h2><div id="rec"></div><div class="chart" id="chart"></div></section>
+
+<section class="card"><h2>Month by month</h2><div class="chart" id="mchart"></div><p class="note" id="mnote"></p></section>
+
+<section class="card note">
+<b>How it works.</b> Rain on roof = area × rainfall × runoff coefficient. First flush removes the first millimetres of each rain event (events are estimated from monthly rainfall, assuming about 10 mm per event). A month-by-month tank model decides how much you use and how much overflows. Rainfall uses the 1991–2020 monthly normal for Bengaluru; a dry year uses <span id="dry"></span> of it. Water rates, runoff coefficients, the event size, the recharge efficiency and the tank threshold, the feasibility cut-offs and the system cost are <b>placeholder assumptions</b> in <code>config.js</code>, so replace them with local figures before relying on the results.
+</section>
+<div id="aware" class="noprint"></div>
+</main>
+
+<script>
+// Theme switch and rain animation. Kept separate from the module below so they
+// still work if the data file fails to load.
+(function () {
+  const root = document.documentElement, btn = document.getElementById("theme");
+  const label = document.getElementById("themelabel"), rainSw = document.getElementById("rainsw");
+  const canvas = document.getElementById("rain"), ctx = canvas.getContext("2d");
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const isNight = () => root.dataset.theme === "dark";
+
+  function showTheme() {
+    btn.setAttribute("aria-checked", String(isNight()));
+    label.textContent = isNight() ? "Night" : "Day";
+  }
+  btn.addEventListener("click", () => {
+    root.dataset.theme = isNight() ? "light" : "dark";
+    save("theme", root.dataset.theme);
+    showTheme();
+  });
+  showTheme();
+
+  // Light rain: thin, faint, slanted streaks. Sparse so text stays readable.
+  let W = 0, H = 0, drops = [], raf = 0, last = 0;
+  const drop = anywhere => ({ x: Math.random() * (W + 80) - 20, y: anywhere ? Math.random() * H : -20,
+    len: 8 + Math.random() * 10, v: 6 + Math.random() * 4, a: 0.12 + Math.random() * 0.2 });
+  function size() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drops = Array.from({ length: Math.min(130, Math.round(W * H / 10000)) }, () => drop(true));
+  }
+  function frame(ts) {
+    const k = Math.min(50, ts - last) / 16.7; last = ts;
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1;
+    const base = isNight() ? "rgba(175,205,235," : "rgba(40,110,170,";
+    for (const d of drops) {
+      ctx.strokeStyle = base + d.a + ")";
+      ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.len * 0.2, d.y + d.len); ctx.stroke();
+      d.y += d.v * k; d.x -= d.v * 0.2 * k;
+      if (d.y > H + 20) Object.assign(d, drop(false));
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function setRain(on) {
+    cancelAnimationFrame(raf); raf = 0;
+    ctx.clearRect(0, 0, W, H);
+    if (on) { size(); last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const saved = read("rain");
+  rainSw.checked = saved ? saved === "on" : !reduced;   // off by default if the device asks for less motion
+  rainSw.addEventListener("change", () => { save("rain", rainSw.checked ? "on" : "off"); setRain(rainSw.checked); });
+  window.addEventListener("resize", () => { if (rainSw.checked) setRain(true); });
+  setRain(rainSw.checked);
+})();
+</script>
+<script type="module">
+// The page only does input and display. All maths lives in harvest.js, config.js and data.js.
+// Run it through a local server (npm run serve, then open http://localhost:8000) because
+// browsers block module imports and fetch() on file:// pages.
+import { estimateHarvest, recommendTankSize } from "./harvest.js";
+import { AWARENESS } from "./awareness.js";
+import { findCity, inputWithCity, configForCity, validateCityData } from "./data.js";
+
+const $ = id => document.getElementById(id);
+const sum = a => a.reduce((x, y) => x + y, 0);
+const fmt = n => Math.round(n).toLocaleString("en-IN");
+
+let city, config;
+try {
+  const data = await (await fetch("data/rainfall.json")).json();
+  const problems = validateCityData(data);
+  if (problems.length) throw new Error(problems.join(" "));
+  city = findCity(data, "Bengaluru");
+  config = configForCity(city);
+} catch (e) {
+  $("err").textContent = "Could not load data/rainfall.json (" + e.message + "). Start a local server with npm run serve and open http://localhost:8000.";
+  throw e;
+}
+$("cost").value = config.defaultSystemCostRupees;
+$("dry").textContent = Math.round(city.dryYearFactor * 100) + "%";
+
+function readInput() {
+  return {
+    residenceType: "house",
+    areaUnit: $("unit").value,
+    roofArea: parseFloat($("area").value),
+    roofType: $("roof").value,
+    people: Number($("people").value),
+    waterSource: $("source").value,
+    tankCapacityLitres: parseFloat($("tank").value),
+    firstFlushMm: parseFloat($("ff").value),
+    rechargePit: $("rech").checked,
+    systemCostRupees: Number.isNaN(parseFloat($("cost").value)) ? undefined : parseFloat($("cost").value)
+  };
+}
+
+function stat(cls, v, label) { return `<div class="s ${cls}"><b>${v}</b><span>${label}</span></div>`; }
+
+function drawChart(r, tank) {
+  const W = 560, H = 230, L = 52, B = 34, T = 14, R = 14;
+  const xs = r.pts.map(q => q.c), ys = r.pts.map(q => q.u);
+  const xm = Math.max(...xs), ym = Math.max(...ys) || 1;
+  const X = v => L + (v / xm) * (W - L - R), Y = v => H - B - (v / ym) * (H - B - T);
+  const line = r.pts.map(q => `${X(q.c).toFixed(1)},${Y(q.u).toFixed(1)}`).join(" ");
+  const recU = r.pts.reduce((b, q) => Math.abs(q.c - r.rec) < Math.abs(b.c - r.rec) ? q : b).u;
+  const userU = r.pts.reduce((b, q) => Math.abs(q.c - tank) < Math.abs(b.c - tank) ? q : b).u;
+  const showUser = tank <= xm;
+  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Water used per year against tank size">
+<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="var(--line)"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="var(--line)"/>
+<polyline points="${line}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>
+<line x1="${X(r.rec)}" y1="${T}" x2="${X(r.rec)}" y2="${H - B}" stroke="var(--acc2)" stroke-dasharray="4 3"/>
+<circle cx="${X(r.rec)}" cy="${Y(recU)}" r="5" fill="var(--acc2)"/>
+${showUser ? `<circle cx="${X(tank)}" cy="${Y(userU)}" r="4" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>` : ""}
+<text x="${X(r.rec) + 6}" y="${T + 10}" font-size="12" fill="var(--acc2)">Recommended ${fmt(r.rec)} L</text>
+<text x="${L}" y="${H - 10}" font-size="11" fill="var(--mut)">0</text>
+<text x="${W - R}" y="${H - 10}" font-size="11" fill="var(--mut)" text-anchor="end">${fmt(xm)} L tank</text>
+<text x="${L - 6}" y="${T + 4}" font-size="11" fill="var(--mut)" text-anchor="end">${fmt(ym)}</text>
+<text x="${L - 6}" y="${H - B}" font-size="11" fill="var(--mut)" text-anchor="end">0</text>
+</svg>`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const VERDICT = {
+  high: ["High potential", "Worth building: harvested water can cover a large share of your yearly use."],
+  moderate: ["Moderate potential", "Worth considering: it covers a useful share of your yearly use, but not most of it."],
+  low: ["Low potential", "Limited on its own: it covers only a small share of your yearly use, so treat it as a supplement."]
+};
+
+function verdictHtml(res) {
+  const [title, text] = VERDICT[res.feasibility];
+  const f = config.feasibility;
+  return `<div class="verdict ${res.feasibility}"><b>${title}</b><span>${text} (High means at least ${f.highPercent}% of yearly demand, moderate at least ${f.moderatePercent}%.)</span></div>`;
+}
+
+// Bars: water reaching the tank each month. Line: household demand.
+function drawMonthly(months) {
+  const W = 560, H = 230, L = 52, B = 30, T = 14, R = 14;
+  const ym = Math.max(...months.map(m => Math.max(m.inflow, m.demand))) || 1;
+  const bw = (W - L - R) / 12;
+  const Y = v => H - B - (v / ym) * (H - B - T);
+  const bars = months.map((m, i) => `<rect x="${(L + i * bw + bw * 0.15).toFixed(1)}" y="${Y(m.inflow).toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${(H - B - Y(m.inflow)).toFixed(1)}" fill="var(--acc)"/>`).join("");
+  const line = months.map((m, i) => `${(L + i * bw + bw / 2).toFixed(1)},${Y(m.demand).toFixed(1)}`).join(" ");
+  const labels = MONTHS.map((n, i) => `<text x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - 12}" font-size="10" fill="var(--mut)" text-anchor="middle">${n}</text>`).join("");
+  $("mchart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Water reaching the tank and household demand, by month">
+<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="var(--line)"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="var(--line)"/>
+${bars}<polyline points="${line}" fill="none" stroke="var(--warn)" stroke-width="2.5"/>${labels}
+<text x="${L - 6}" y="${T + 4}" font-size="11" fill="var(--mut)" text-anchor="end">${fmt(ym)}</text>
+<text x="${L - 6}" y="${H - B}" font-size="11" fill="var(--mut)" text-anchor="end">0</text>
+</svg>`;
+  const short = months.map((m, i) => m.supplied < m.demand - 0.5 ? MONTHS[i] : null).filter(Boolean);
+  $("mnote").textContent = "Blue bars show water reaching the tank each month in litres; the orange line shows what your household uses. " +
+    (short.length === 0 ? "Harvested water covers your demand in every month."
+      : short.length === 12 ? "Harvested water falls short of your demand in every month, so you would still need other water all year."
+      : "You would still need other water in: " + short.join(", ") + ".");
+}
+
+function renderAwareness(a) {
+  const list = items => "<ul>" + items.map(i => "<li>" + i + "</li>").join("") + "</ul>";
+  const links = a.rules.sources.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></li>`).join("");
+  $("aware").innerHTML = `<section class="card"><h2>${a.title}</h2><p>${a.intro}</p>
+<h3>Why it matters in Bengaluru</h3>${list(a.why)}
+<h3>How a system works</h3><ol>${a.steps.map(s => "<li>" + s + "</li>").join("")}</ol>
+<h3>Do</h3>${list(a.dos)}<h3>Don’t</h3>${list(a.donts)}</section>
+<section class="card"><h2>Rules in Bengaluru</h2><p>${a.rules.summary}</p><p class="note">${a.rules.verify}</p>
+<p class="note">Sources (news reports, last checked ${a.rules.lastChecked}):</p><ul class="note">${links}</ul></section>
+<section class="card"><h2>Questions people ask</h2>${a.faq.map(f => `<details><summary>${f.q}</summary><p>${f.a}</p></details>`).join("")}</section>`;
+}
+
+function render() {
+  const input = inputWithCity(readInput(), city);
+  let res, rec;
+  try {
+    res = estimateHarvest(input, config);
+    rec = recommendTankSize(input, config);
+  } catch (e) {
+    $("err").textContent = e.message;
+    return;
+  }
+  $("err").textContent = res.warnings.join(" ");
+  const n = res.normalYear, d = res.dryYear, p = input;
+  const { low, high } = res.headlineRangeLitres;
+  $("out").innerHTML = `<h2>Your estimate</h2>
+<p class="note" style="margin:0">Normal year, ${fmt(n.annualRainfallMm)} mm of rain, ${fmt(res.roofAreaM2)} m² roof, ${fmt(p.tankCapacityLitres)} L tank</p>
+<div class="big">${fmt(low)} to ${fmt(high)} litres a year</div>
+<div class="note">Water you can actually use at home, as a range because roof area and rainfall are approximate.</div>
+${verdictHtml(res)}
+<div class="grid">
+${stat("rain", fmt(n.grossHarvestLitres) + " L", "falls on your roof and runs off")}
+${stat("loss", "−" + fmt(n.firstFlushLossLitres) + " L", "discarded as first flush")}
+${stat("", fmt(n.netHarvestLitres) + " L", "reaches the tank")}
+${stat("rain", fmt(n.usedLitres) + " L", "used at home (" + n.demandCoveredPercent.toFixed(0) + "% of demand)")}
+${stat("", fmt(n.overflowLitres) + " L", p.rechargePit ? "overflow sent to recharge pit" : "overflow, wasted without a pit")}
+${stat("rec", p.rechargePit ? "≈ " + fmt(n.rechargeLitres) + " L" : "0 L", "reaches groundwater")}
+${stat("", "₹" + fmt(n.savingsRupees), "saved a year on " + p.waterSource + " water")}
+${res.paybackYears === null ? stat("", "–", "enter a system cost to see payback") : stat("rec", res.paybackYears.toFixed(1) + " years", "to repay ₹" + fmt(p.systemCostRupees) + " at current water rates")}
+${stat("rain", "≈ " + res.tankerDeliveriesPerYear.toFixed(1), "tanker loads (" + fmt(config.tankerLitres) + " L each) of water from your roof")}
+${stat("loss", fmt(d.usedLitres) + " L", "used in a dry year (" + d.demandCoveredPercent.toFixed(0) + "% of demand)")}
+</div>
+<div class="row noprint"><button type="button" class="alt" id="print">Print or save as PDF</button></div>`;
+  $("print").onclick = () => window.print();
+  drawMonthly(n.monthly);
+
+  const best = rec.recommendedLitres, tank = p.tankCapacityLitres, minGain = config.minTankGainPerLitre;
+  const gain = estimateHarvest({ ...input, tankCapacityLitres: best }, config).normalYear.usedLitres - n.usedLitres;
+  const same = Math.abs(best - tank) < 250;
+  $("rec").innerHTML = `<p style="margin:0 0 6px">${best === 0
+    ? "A tank adds nothing here: your household uses more water than the roof collects in every month."
+    : `Build about <b>${fmt(best)} litres</b>. Past that, each extra litre of tank adds under ${minGain} L of yearly use.`}
+${same ? "Your tank is already at that size." : (gain > 0 ? `Compared with your ${fmt(tank)} L tank, that gives ${fmt(gain)} L more water a year.` : `Your ${fmt(tank)} L tank gives similar use, so the recommended size adds little.`)}</p>
+<div class="row"><button type="button" class="alt" id="use">Use ${fmt(best)} L as my tank</button></div>`;
+  $("use").parentElement.classList.add("noprint");
+  $("use").onclick = () => { $("tank").value = best; render(); };
+  drawChart({ pts: rec.curve.map(q => ({ c: q.capacityLitres, u: q.usedLitres })), rec: best }, tank);
+}
+
+renderAwareness(AWARENESS);
+$("f").addEventListener("input", render);
+$("f").addEventListener("submit", e => e.preventDefault());
+render();
+</script>
+</body>
+</html>

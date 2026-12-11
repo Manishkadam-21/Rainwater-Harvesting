@@ -10,6 +10,11 @@ import {
   simulateTank,
   roundRange,
   estimateHarvest,
+  monthlyFirstFlushLoss,
+  recommendTankSize,
+  feasibilityRating,
+  paybackYears,
+  tankerEquivalent,
 } from "./harvest.js";
 
 // SAMPLE rainfall, 12 months, adds up to exactly 900 mm. Not real city data.
@@ -78,10 +83,10 @@ test("water used never exceeds household demand", () => {
   assert.ok(r.normalYear.demandCoveredPercent <= 100 + 1e-9);
 });
 
-test("water balance: gross = used + overflow + change in tank level", () => {
+test("water balance: gross = first flush + used + overflow + change in tank level", () => {
   const n = estimateHarvest(baseHouse).normalYear;
   const lhs = n.grossHarvestLitres;
-  const rhs = n.usedLitres + n.overflowLitres + (n.tankLevelEnd - n.tankLevelStart);
+  const rhs = n.firstFlushLossLitres + n.usedLitres + n.overflowLitres + (n.tankLevelEnd - n.tankLevelStart);
   assert.ok(Math.abs(lhs - rhs) < 1e-6);
 });
 
@@ -137,4 +142,149 @@ test("invalid input is rejected with clear messages", () => {
 test("unusual roof sizes give a warning, not an error", () => {
   const r = estimateHarvest({ ...baseHouse, roofArea: 2 });
   assert.ok(r.warnings.length > 0);
+});
+
+/* ---------- first flush ---------- */
+
+test("first flush: zero mm loses nothing, so net equals gross", () => {
+  const n = estimateHarvest({ ...baseHouse, firstFlushMm: 0 }).normalYear;
+  assert.equal(n.firstFlushLossLitres, 0);
+  assert.ok(Math.abs(n.netHarvestLitres - n.grossHarvestLitres) < 1e-9);
+});
+
+test("first flush: net harvest = gross - loss, and loss is positive by default", () => {
+  const n = estimateHarvest(baseHouse).normalYear;
+  assert.ok(n.firstFlushLossLitres > 0);
+  assert.ok(Math.abs(n.netHarvestLitres - (n.grossHarvestLitres - n.firstFlushLossLitres)) < 1e-6);
+});
+
+test("first flush: a bigger discard never increases water used", () => {
+  const used = (mm) => estimateHarvest({ ...baseHouse, firstFlushMm: mm }).normalYear.usedLitres;
+  assert.ok(used(0) >= used(1));
+  assert.ok(used(1) >= used(3));
+});
+
+test("first flush: loss in a month never exceeds that month's harvest", () => {
+  const monthlyGross = SAMPLE_RAIN.map((mm) => 100 * mm * 0.8);
+  const loss = monthlyFirstFlushLoss({ areaM2: 100, monthlyGross, rainfallMm: SAMPLE_RAIN, firstFlushMm: 5 });
+  loss.forEach((l, i) => assert.ok(l <= monthlyGross[i] + 1e-9));
+});
+
+test("first flush: out-of-range value is rejected", () => {
+  assert.throws(() => estimateHarvest({ ...baseHouse, firstFlushMm: -1 }), /first flush/i);
+  assert.throws(() => estimateHarvest({ ...baseHouse, firstFlushMm: 10 }), /first flush/i);
+});
+
+/* ---------- groundwater recharge ---------- */
+
+test("recharge: without a pit nothing is recharged", () => {
+  const n = estimateHarvest({ ...baseHouse, rechargePit: false }).normalYear;
+  assert.equal(n.rechargeLitres, 0);
+  assert.equal(estimateHarvest(baseHouse).normalYear.rechargeLitres, 0);
+});
+
+test("recharge: with a pit, recharge = overflow x recharge efficiency", () => {
+  const n = estimateHarvest({ ...baseHouse, people: 1, tankCapacityLitres: 1000, rechargePit: true }).normalYear;
+  assert.ok(n.overflowLitres > 0);
+  assert.ok(Math.abs(n.rechargeLitres - n.overflowLitres * 0.8) < 1e-6);
+});
+
+test("recharge: a pit does not change how much water is used at home", () => {
+  const a = estimateHarvest({ ...baseHouse, people: 1, rechargePit: true }).normalYear.usedLitres;
+  const b = estimateHarvest({ ...baseHouse, people: 1, rechargePit: false }).normalYear.usedLitres;
+  assert.equal(a, b);
+});
+
+/* ---------- tank size recommender ---------- */
+
+// 2 people use less than the roof collects in wet months, so a tank can help.
+const smallHousehold = { ...baseHouse, people: 2 };
+
+test("recommender: no tank is needed when demand beats the harvest every month", () => {
+  assert.equal(recommendTankSize(baseHouse).recommendedLitres, 0);
+});
+
+test("recommender: curve starts at zero and never goes down", () => {
+  const { curve } = recommendTankSize(smallHousehold);
+  assert.equal(curve[0].capacityLitres, 0);
+  for (let i = 1; i < curve.length; i++) {
+    assert.ok(curve[i].usedLitres >= curve[i - 1].usedLitres - 1e-9);
+  }
+});
+
+test("recommender: result is a multiple of 500 and inside the tested range", () => {
+  const r = recommendTankSize(smallHousehold);
+  assert.equal(r.recommendedLitres % 500, 0);
+  assert.ok(r.recommendedLitres >= 0);
+  assert.ok(r.recommendedLitres <= r.curve[r.curve.length - 1].capacityLitres);
+});
+
+test("recommender: beyond the recommended size, extra capacity gains little", () => {
+  const r = recommendTankSize(smallHousehold);
+  const used = (cap) => estimateHarvest({ ...smallHousehold, tankCapacityLitres: cap }).normalYear.usedLitres;
+  const gain = (used(r.recommendedLitres + 5000) - used(r.recommendedLitres)) / 5000;
+  assert.ok(gain < 0.2 + 0.05);
+});
+
+test("recommender: the recommended tank beats a tiny tank", () => {
+  const r = recommendTankSize(smallHousehold);
+  const used = (cap) => estimateHarvest({ ...smallHousehold, tankCapacityLitres: cap }).normalYear.usedLitres;
+  assert.ok(r.recommendedLitres > 0);
+  assert.ok(used(r.recommendedLitres) > used(0));
+});
+
+test("recommender: ignores the tank size in the input and rejects bad input", () => {
+  const a = recommendTankSize({ ...baseHouse, tankCapacityLitres: 1 });
+  const b = recommendTankSize({ ...baseHouse, tankCapacityLitres: 99999 });
+  assert.equal(a.recommendedLitres, b.recommendedLitres);
+  assert.throws(() => recommendTankSize({ ...baseHouse, people: 0 }), /people/i);
+});
+
+/* ---------- feasibility verdict, payback and impact ---------- */
+
+test("feasibility: rating follows the cut-offs in config", () => {
+  assert.equal(feasibilityRating(80), "high");
+  assert.equal(feasibilityRating(50), "high");
+  assert.equal(feasibilityRating(49.9), "moderate");
+  assert.equal(feasibilityRating(20), "moderate");
+  assert.equal(feasibilityRating(19.9), "low");
+  assert.equal(feasibilityRating(0), "low");
+});
+
+test("feasibility: estimateHarvest returns a rating that matches demand covered", () => {
+  const r = estimateHarvest(baseHouse);
+  assert.equal(r.feasibility, feasibilityRating(r.normalYear.demandCoveredPercent));
+  const bigRoofFewPeople = estimateHarvest({ ...baseHouse, roofArea: 300, people: 2 });
+  assert.equal(bigRoofFewPeople.feasibility, "high");
+  const tinyRoofManyPeople = estimateHarvest({ ...baseHouse, roofArea: 20, people: 10 });
+  assert.equal(tinyRoofManyPeople.feasibility, "low");
+});
+
+test("payback: cost divided by yearly savings", () => {
+  assert.equal(paybackYears(40000, 10000), 4);
+  assert.equal(paybackYears(0, 10000), null);
+  assert.equal(paybackYears(40000, 0), null);
+  assert.equal(paybackYears(undefined, 10000), null);
+});
+
+test("payback: estimateHarvest needs a system cost to report it", () => {
+  assert.equal(estimateHarvest(baseHouse).paybackYears, null);
+  const r = estimateHarvest({ ...baseHouse, systemCostRupees: 40000 });
+  assert.ok(Math.abs(r.paybackYears - 40000 / r.normalYear.savingsRupees) < 1e-9);
+  assert.throws(() => estimateHarvest({ ...baseHouse, systemCostRupees: -5 }), /system cost/i);
+});
+
+test("tankers: water used converts to tanker deliveries", () => {
+  assert.equal(tankerEquivalent(12000), 2);
+  const r = estimateHarvest(baseHouse);
+  assert.ok(Math.abs(r.tankerDeliveriesPerYear - r.normalYear.usedLitres / 6000) < 1e-9);
+});
+
+test("monthly results: 12 months, each with inflow, demand, supplied and overflow", () => {
+  const m = estimateHarvest(baseHouse).normalYear.monthly;
+  assert.equal(m.length, 12);
+  m.forEach((x) => {
+    assert.ok(x.inflow >= 0 && x.demand > 0 && x.supplied >= 0 && x.overflow >= 0);
+    assert.ok(x.supplied <= x.demand + 1e-9);
+  });
 });

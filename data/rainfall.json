@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "description": "Monthly rainfall normals used by the Rainwater Harvesting Feasibility & Awareness Tool",
+    "units": "mm",
+    "months": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "June",
+      "July",
+      "Aug",
+      "Sept",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "sourceFile": "data/bangalore-rainfall-1901-2024.csv",
+    "yearsInSource": "1901-2024",
+    "generatedOn": "2026-12-09",
+    "dataQuality": [
+      "1950: incomplete (no data for Dec), excluded from all calculations.",
+      "2022: the 12 months add up to 1890.4 mm but the Total column says 1957.7 mm. Check the source. This script uses the sum of the months.",
+      "2024: incomplete (no data for Oct, Nov, Dec), excluded from all calculations.",
+      "LPA (1991-2020): the 12 months add up to 1074.1 mm but its Total says 1077.1 mm (gap of 3 mm).",
+      "LPA (1981-2010): the 12 months add up to 1009.1 mm but its Total says 986.1 mm (gap of 23 mm)."
+    ]
+  },
+  "cities": [
+    {
+      "id": "bengaluru",
+      "name": "Bengaluru",
+      "aliases": [
+        "Bangalore"
+      ],
+      "state": "Karnataka",
+      "monthlyNormalMm": [1.7, 5.9, 19.2, 73, 133, 111, 112.8, 160.2, 198.4, 180.7, 63.4, 14.8],
+      "annualNormalMm": 1074.1,
+      "reportedAnnualNormalMm": 1077.1,
+      "normalPeriod": "1991-2020",
+      "normalSource": "\"LPA (1991-2020)\" row of the supplied CSV",
+      "dryYearFactor": 0.65,
+      "dryYearBasis": "10th-percentile yearly total divided by the mean, from 30 complete years (1991-2020)",
+      "stats": {
+        "yearsUsed": 30,
+        "meanAnnualMm": 1043.1,
+        "tenthPercentileAnnualMm": 674.7,
+        "driestYearMm": 587.2,
+        "wettestYearMm": 1696
+      },
+      "station": "UNKNOWN - confirm which station and agency the CSV came from before submitting"
+    }
+  ]
+}
