@@ -155,7 +155,7 @@ details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;fo
 // The page only does input and display. All maths lives in harvest.js, config.js and data.js.
 // Run it through a local server (npm run serve, then open http://localhost:8000) because
 // browsers block module imports and fetch() on file:// pages.
-import { estimateHarvest, recommendTankSize } from "./harvest.js";
+import { estimateHarvest, recommendTankSize, tankToCaptureOverflow } from "./harvest.js";
 import { AWARENESS } from "./awareness.js";
 import { findCity, inputWithCity, configForCity, validateCityData } from "./data.js";
 
@@ -267,10 +267,11 @@ function renderAwareness(a) {
 
 function render() {
   const input = inputWithCity(readInput(), city);
-  let res, rec;
+  let res, rec, keep;
   try {
     res = estimateHarvest(input, config);
     rec = recommendTankSize(input, config);
+    keep = tankToCaptureOverflow(input, config);
   } catch (e) {
     $("err").textContent = e.message;
     return;
@@ -300,13 +301,23 @@ ${stat("loss", fmt(d.usedLitres) + " L", "used in a dry year (" + d.demandCovere
   drawMonthly(n.monthly);
 
   const best = rec.recommendedLitres, tank = p.tankCapacityLitres, minGain = config.minTankGainPerLitre;
-  const gain = estimateHarvest({ ...input, tankCapacityLitres: best }, config).normalYear.usedLitres - n.usedLitres;
+  const atBest = estimateHarvest({ ...input, tankCapacityLitres: best }, config).normalYear;
+  const gain = atBest.usedLitres - n.usedLitres;
   const same = Math.abs(best - tank) < 250;
+  const surplus = keep.unavoidableOverflowLitres;
+  const surplusText = surplus > 1 ? ` About ${fmt(surplus)} L a year would still overflow with any tank, because your roof collects more than your household uses. Send that to a recharge pit or use it for gardening and washing.` : "";
+  const where = p.rechargePit ? "goes to the recharge pit" : "is lost";
+  const keepHtml = same
+    ? `<p style="margin:0 0 6px">At this size, <b>${fmt(n.overflowLitres)} L</b> a year overflows and ${where}.${surplusText}</p>`
+    : n.overflowLitres < 1 && !surplusText
+      ? `<p style="margin:0 0 6px">Your tank already holds all the water your household can use, so nothing overflows.</p>`
+      : `<p style="margin:0 0 6px">With your ${fmt(tank)} L tank, <b>${fmt(n.overflowLitres)} L</b> a year overflows and ${where}. With the recommended ${fmt(best)} L tank, only <b>${fmt(atBest.overflowLitres)} L</b> does${gain > 0 ? `, and you use ${fmt(gain)} L more water at home` : ""}.${surplusText}</p>`;
   $("rec").innerHTML = `<p style="margin:0 0 6px">${best === 0
     ? "A tank adds nothing here: your household uses more water than the roof collects in every month."
     : `Build about <b>${fmt(best)} litres</b>. Past that, each extra litre of tank adds under ${minGain} L of yearly use.`}
 ${same ? "Your tank is already at that size." : (gain > 0 ? `Compared with your ${fmt(tank)} L tank, that gives ${fmt(gain)} L more water a year.` : `Your ${fmt(tank)} L tank gives similar use, so the recommended size adds little.`)}</p>
-<div class="row"><button type="button" class="alt" id="use">Use ${fmt(best)} L as my tank</button></div>`;
+<div class="row"><button type="button" class="alt" id="use">Use ${fmt(best)} L as my tank</button></div>
+<h3>What happens to the overflow?</h3>${keepHtml}`;
   $("use").parentElement.classList.add("noprint");
   $("use").onclick = () => { $("tank").value = best; render(); };
   drawChart({ pts: rec.curve.map(q => ({ c: q.capacityLitres, u: q.usedLitres })), rec: best }, tank);

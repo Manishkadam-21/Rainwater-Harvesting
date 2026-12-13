@@ -13,6 +13,7 @@ Enter your roof area, roof type and household size, and the tool shows:
 - **Tank size recommender:** the tank size after which extra capacity stops helping, with a chart of water used against tank size.
 - **First-flush loss:** the dirty first millimetres of each storm are discarded before the water reaches the tank.
 - **Groundwater recharge:** the overflow from a full tank can go to a recharge pit, and the tool estimates how much reaches groundwater.
+- **Overflow comparison:** shows how much water overflows with your tank and with the recommended tank, and how much no tank can store.
 - **Cost and payback:** the years the savings take to repay the system cost, at tanker or municipal water rates.
 - **Dry-year case:** the same calculation for a dry year, so the estimate is not oversold.
 - **Month-by-month chart:** water reaching the tank against household demand, and the months you would still need other water.

@@ -12,6 +12,7 @@ import {
   estimateHarvest,
   monthlyFirstFlushLoss,
   recommendTankSize,
+  tankToCaptureOverflow,
   feasibilityRating,
   paybackYears,
   tankerEquivalent,
@@ -287,4 +288,48 @@ test("monthly results: 12 months, each with inflow, demand, supplied and overflo
     assert.ok(x.inflow >= 0 && x.demand > 0 && x.supplied >= 0 && x.overflow >= 0);
     assert.ok(x.supplied <= x.demand + 1e-9);
   });
+});
+
+/* ---------- tank that keeps the overflow ---------- */
+
+test("capture tank: overflow at that size is only the unavoidable surplus plus a small tolerance", () => {
+  const r = tankToCaptureOverflow(smallHousehold);
+  const net = estimateHarvest(smallHousehold).normalYear.netHarvestLitres;
+  assert.ok(r.capacityLitres > 0);
+  assert.ok(r.overflowAtCapacityLitres <= r.unavoidableOverflowLitres + net * 0.01 + 1e-6);
+});
+
+test("capture tank: it saves much more overflow than no tank", () => {
+  const cap = tankToCaptureOverflow(smallHousehold).capacityLitres;
+  const over = (c) => estimateHarvest({ ...smallHousehold, tankCapacityLitres: c }).normalYear.overflowLitres;
+  assert.ok(over(cap) < over(0) * 0.1);
+});
+
+test("capture tank: a smaller tank would leave more overflow", () => {
+  const cap = tankToCaptureOverflow(smallHousehold).capacityLitres;
+  const over = (c) => estimateHarvest({ ...smallHousehold, tankCapacityLitres: c }).normalYear.overflowLitres;
+  assert.ok(over(Math.max(0, cap - 5000)) > over(cap));
+});
+
+test("capture tank: needs no tank when demand beats the harvest every month", () => {
+  const r = tankToCaptureOverflow(baseHouse);
+  assert.equal(r.capacityLitres, 0);
+  assert.equal(r.unavoidableOverflowLitres, 0);
+});
+
+test("capture tank: reports the surplus no tank can store when the roof collects more than is used", () => {
+  const surplus = { ...baseHouse, roofArea: 300, people: 1 };
+  const r = tankToCaptureOverflow(surplus);
+  const n = estimateHarvest(surplus).normalYear;
+  assert.ok(r.unavoidableOverflowLitres > 0);
+  assert.ok(Math.abs(r.unavoidableOverflowLitres - (n.netHarvestLitres - n.annualDemandLitres)) < 1e-6);
+  assert.ok(r.overflowAtCapacityLitres >= r.unavoidableOverflowLitres - 1e-6);
+});
+
+test("capture tank: result is a multiple of 500, ignores the tank in the input and rejects bad input", () => {
+  const a = tankToCaptureOverflow({ ...smallHousehold, tankCapacityLitres: 1 });
+  const b = tankToCaptureOverflow({ ...smallHousehold, tankCapacityLitres: 99999 });
+  assert.equal(a.capacityLitres % 500, 0);
+  assert.equal(a.capacityLitres, b.capacityLitres);
+  assert.throws(() => tankToCaptureOverflow({ ...smallHousehold, people: 0 }), /people/i);
 });
