@@ -190,6 +190,50 @@ export function roundRange(value, spread = CONFIG.rangeSpread) {
   };
 }
 
+// Smallest tank that stores (nearly) all the water the household can use later,
+// instead of sending the overflow to a recharge pit. Some surplus can never be
+// stored: if the roof collects more in a year than the household uses, the extra
+// overflows whatever the tank size. That unavoidable part is reported separately.
+// tankCapacityLitres in the input is ignored.
+export function tankToCaptureOverflow(input, config = CONFIG) {
+  const full = { ...input, tankCapacityLitres: 0 };
+  const errors = validateInput(full, config);
+  if (errors.length > 0) {
+    throw new Error(errors.join(" "));
+  }
+  const roof = resolveRoofArea(full);
+  const s = prepareScenario({
+    areaM2: roof.areaM2,
+    runoff: config.runoffCoefficient[full.roofType],
+    rainfallMm: full.monthlyRainfallMm,
+    input: full,
+    config,
+  });
+
+  const net = sum(s.monthlyNet);
+  const unavoidableOverflowLitres = Math.max(0, net - sum(s.monthlyDemand));
+  const target = unavoidableOverflowLitres + net * config.overflowTolerance;
+  const overflowAt = (cap) =>
+    simulateTank({ monthlyInflow: s.monthlyNet, monthlyDemand: s.monthlyDemand, capacity: cap }).months.reduce(
+      (a, m) => a + m.overflow,
+      0
+    );
+
+  let capacityLitres = 0;
+  if (overflowAt(0) > target) {
+    let lo = 0;
+    let hi = Math.max(net, 1); // overflow never goes up when the tank gets bigger
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (overflowAt(mid) <= target) hi = mid;
+      else lo = mid;
+    }
+    capacityLitres = Math.ceil(hi / 500) * 500;
+  }
+
+  return { capacityLitres, unavoidableOverflowLitres, overflowAtCapacityLitres: overflowAt(capacityLitres) };
+}
+
 /* ------------------------------------------------------------------ */
 /* Verdict, payback and impact                                         */
 /* ------------------------------------------------------------------ */

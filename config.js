@@ -45,6 +45,10 @@ export const CONFIG = {
   // less than this many litres of water used per year.
   minTankGainPerLitre: 0.2,
 
+  // "Keep the overflow" tank size: the tank is big enough once the overflow is
+  // within this share of the yearly harvest of the unavoidable surplus.
+  overflowTolerance: 0.01,
+
   // Feasibility rating, from the share of yearly household demand the harvest covers.
   // PLACEHOLDER - these cut-offs are our own choice, not an official standard.
   feasibility: { highPercent: 50, moderatePercent: 20 },
